@@ -1,0 +1,190 @@
+<!-- VIEW: DEVICE DETAIL -->
+<section x-show="view==='detail'" x-cloak>
+    <div class="detail-back-bar">
+        <button class="btn-outline" @click="switchView('devices')">← Back to List</button>
+        <button class="btn-danger" x-show="userRole === 'admin'" @click="deleteDevice(detailDevice?.uuid)">🗑️ Delete Device</button>
+        <div class="ms-auto fw-bold" x-text="detailDevice?.hostname"></div>
+    </div>
+
+    <template x-if="detailDevice && !detailDevice._loading">
+        <div>
+            <!-- Detail Header Stats -->
+            <div class="stats-row mb-4">
+                <div class="stat-card">
+                    <div class="stat-label">OS Version</div>
+                    <div class="stat-value small" x-text="detailDevice.os_info?.caption || detailDevice.os_info?.system"></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Uptime Status</div>
+                    <div class="stat-value small" :class="detailDevice.status==='ONLINE'?'text-success':'text-danger'" x-text="detailDevice.status"></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Last Check-in</div>
+                    <div class="stat-value small" x-text="formatDate(detailDevice.last_seen)"></div>
+                </div>
+            </div>
+
+            <!-- TABS NAVIGATION -->
+            <div class="tabs-bar mb-3">
+                <button class="tab-btn" :class="activeTab==='specs'?'active':''" @click="activeTab='specs'">🔍 Specs</button>
+                <button class="tab-btn" :class="activeTab==='software'?'active':''" @click="activeTab='software'">📦 Software (<span x-text="detailDevice.software?.length"></span>)</button>
+                <button class="tab-btn" :class="activeTab==='usb'?'active':''" @click="activeTab='usb'">🔌 USB History</button>
+                <button class="tab-btn" :class="activeTab==='logs'?'active':''" @click="activeTab='logs'">📜 Audit Logs</button>
+            </div>
+
+            <!-- TAB: SPECS -->
+            <div x-show="activeTab==='specs'">
+                <div class="detail-grid-3 mb-3">
+                    <div class="hw-card">
+                        <div class="hw-card-title">⚙️ Processor (CPU)</div>
+                        <div class="hw-card-val" x-text="detailDevice.hardware?.cpu?.name || 'N/A'"></div>
+                        <div class="hw-card-sub" x-text="detailDevice.hardware?.cpu?.cores + ' Cores / ' + detailDevice.hardware?.cpu?.threads + ' Threads (' + (detailDevice.hardware?.cpu?.max_speed || 0) + ' MHz)'"></div>
+                    </div>
+                    <div class="hw-card">
+                        <div class="hw-card-title">🧠 System RAM</div>
+                        <div class="hw-card-val" x-text="formatGB(detailDevice.hardware?.ram?.reduce((a,b)=>a+(b.capacity_gb||0),0)) + ' GB'"></div>
+                        <div class="hw-card-sub" x-text="detailDevice.hardware?.ram?.length + ' Slots: ' + detailDevice.hardware?.ram?.map(r => r.capacity_gb + 'GB').join(' + ')"></div>
+                    </div>
+                    <div class="hw-card">
+                        <div class="hw-card-title">📟 Motherboard</div>
+                        <div class="hw-card-val" x-text="detailDevice.hardware?.motherboard?.product || 'N/A'"></div>
+                        <div class="hw-card-sub" x-text="'BIOS: ' + (detailDevice.hardware?.bios?.version || 'N/A')"></div>
+                    </div>
+                </div>
+
+                <div class="detail-grid-2 mb-3">
+                    <!-- RAM Details -->
+                    <div class="card">
+                        <div class="card-header"><h3 class="card-title">💾 RAM Slots Detail</h3></div>
+                        <div class="table-wrapper">
+                            <table class="small">
+                                <thead><tr><th>Slot</th><th>Size</th><th>Speed</th><th>Manufacturer</th></tr></thead>
+                                <tbody>
+                                    <template x-for="(r, i) in detailDevice.hardware?.ram" :key="i">
+                                        <tr>
+                                            <td x-text="'Slot ' + (i+1)"></td>
+                                            <td x-text="r.capacity_gb + ' GB'"></td>
+                                            <td x-text="r.speed + ' MHz'"></td>
+                                            <td x-text="r.manufacturer"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <!-- GPU Details -->
+                    <div class="card">
+                        <div class="card-header"><h3 class="card-title">🎮 Graphics (GPU)</h3></div>
+                        <div class="table-wrapper">
+                            <table class="small">
+                                <thead><tr><th>Model</th><th>VRAM</th><th>Driver</th></tr></thead>
+                                <tbody>
+                                    <template x-for="(g, i) in detailDevice.hardware?.gpu" :key="i">
+                                        <tr>
+                                            <td x-text="g.name"></td>
+                                            <td x-text="g.ram_mb + ' MB'"></td>
+                                            <td x-text="g.driver_version"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card mb-3">
+                    <div class="card-header"><h3 class="card-title">💿 Physical Storage</h3></div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead><tr><th>Model</th><th>Size</th><th>Interface</th><th>Serial Number</th></tr></thead>
+                            <tbody>
+                                <template x-for="(disk, i) in detailDevice.hardware?.storage" :key="i">
+                                    <tr>
+                                        <td class="fw-bold" x-text="disk.model"></td>
+                                        <td x-text="disk.size_gb + ' GB'"></td>
+                                        <td x-text="disk.interface"></td>
+                                        <td class="mono small" x-text="disk.serial"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: SOFTWARE -->
+            <div x-show="activeTab==='software'">
+                <div class="card">
+                    <div class="table-wrapper" style="max-height: 500px;">
+                        <table>
+                            <thead><tr><th>Program Name</th><th>Version</th><th>Status</th></tr></thead>
+                            <tbody>
+                                <template x-for="sw in detailDevice.software" :key="sw.name">
+                                    <tr :class="sw.is_blacklisted ? 'bg-danger-subtle' : ''">
+                                        <td class="fw-bold" :class="sw.is_blacklisted ? 'text-danger' : ''" x-text="sw.name"></td>
+                                        <td class="mono small" x-text="sw.version"></td>
+                                        <td>
+                                            <span x-show="sw.is_blacklisted" class="badge danger">BLACKLISTED</span>
+                                            <span x-show="!sw.is_blacklisted" class="badge online">Safe</span>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: USB -->
+            <div x-show="activeTab==='usb'">
+                <div class="card">
+                    <div class="table-wrapper">
+                        <table>
+                            <thead><tr><th>Device Name</th><th>Type</th><th>First Detected</th></tr></thead>
+                            <tbody>
+                                <template x-for="u in detailDevice.usb" :key="u.id">
+                                    <tr>
+                                        <td class="fw-bold" x-text="u.name"></td>
+                                        <td><span class="badge usb" x-text="u.type"></span></td>
+                                        <td class="small text-muted" x-text="formatDate(u.date)"></td>
+                                    </tr>
+                                </template>
+                                <tr x-show="!detailDevice.usb?.length"><td colspan="3" class="text-center py-4">No USB devices detected.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: LOGS -->
+            <div x-show="activeTab==='logs'">
+                <div class="card">
+                    <div class="table-wrapper">
+                        <table>
+                            <thead><tr><th>Date</th><th>Type</th><th>Change Detail</th></tr></thead>
+                            <tbody>
+                                <template x-for="log in detailDevice.logs" :key="log.id">
+                                    <tr>
+                                        <td class="small mono" x-text="formatDate(log.date)"></td>
+                                        <td><span class="badge" :class="log.type==='SOFTWARE'?'software':'hardware'" x-text="log.type"></span></td>
+                                        <td>
+                                            <span class="text-muted" x-text="log.field + ': '"></span>
+                                            <span class="fw-bold" x-text="log.new"></span>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <tr x-show="!detailDevice.logs?.length"><td colspan="3" class="text-center py-4">No activity logs found.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </template>
+
+    <div class="text-center py-5" x-show="detailDevice?._loading">
+        <div class="spinner mx-auto mb-3"></div>
+        <p>Loading device details...</p>
+    </div>
+</section>

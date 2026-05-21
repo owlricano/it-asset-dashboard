@@ -1,0 +1,31 @@
+<!-- VIEW: DEVICES LIST (INVENTORY) -->
+<section x-show="view==='devices'" x-cloak>
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Computer Inventory</h3>
+            <input type="text" class="search-input" placeholder="Search devices..." x-model="searchQuery">
+        </div>
+        <div class="table-wrapper">
+            <table>
+                <thead><tr><th>Device</th><th>OS / Hardware</th><th>Last User</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                    <template x-for="dev in filteredDevices" :key="dev.uuid">
+                        <tr>
+                            <td>
+                                <div class="fw-bold" x-text="dev.hostname"></div>
+                                <div class="mono small text-muted" x-text="dev.ip_address"></div>
+                            </td>
+                            <td>
+                                <div x-text="getOsLabel(dev)"></div>
+                                <div class="small text-muted" x-text="'S/N: ' + (dev.bios_serial || 'N/A')"></div>
+                            </td>
+                            <td x-text="dev.last_user || '-'"></td>
+                            <td><span class="badge" :class="dev.status==='ONLINE'?'online':'offline'" x-text="dev.status"></span></td>
+                            <td><button class="btn-sm" @click="openDetail(dev)">📋 Details</button></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
